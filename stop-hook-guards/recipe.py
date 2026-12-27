@@ -2,15 +2,15 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""Demo: run both Stop-hook guards against a synthetic transcript.
+"""Demo: run the Stop-hook guard against a synthetic transcript.
 
     uv run stop-hook-guards/recipe.py
     python3 stop-hook-guards/recipe.py
 
-Shows, with real subprocess runs of the hooks exactly as Claude Code would
-invoke them: a block, the same turn being let through on redraft (once per
-turn), a clean reply passing, and a broken hook input failing open. Nothing
-is written outside a temp directory.
+Shows, with real subprocess runs of the hook exactly as Claude Code would
+invoke it: a block when new messages arrived mid-turn, the same turn being let
+through on redraft (once per turn), a quiet pass when nothing is newer, and a
+broken hook input failing open. Nothing is written outside a temp directory.
 """
 import json
 import os
@@ -44,15 +44,8 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
         env = {"STOP_GUARD_STATE_DIR": str(tmp / "state")}
-        bare = transcript(tmp, "PR #7 is merged", "status?")
-        p = {"session_id": "demo", "transcript_path": str(bare)}
-
-        print("1. bare id, first stop:        ", run("stop_ids_carry_names.py", p, env))
-        print("2. same turn, redraft still bare:", run("stop_ids_carry_names.py", p, env))
-        named = transcript(tmp, "PR #7, the retry-logic fix, is merged", "status? (2)")
-        p2 = {"session_id": "demo", "transcript_path": str(named)}
-        print("3. named id:                   ", run("stop_ids_carry_names.py", p2, env))
-        print("4. garbage on stdin:           ", run("stop_ids_carry_names.py", None, env, raw="not json"))
+        t = transcript(tmp, "Draft reply.", "status?")
+        p = {"session_id": "demo", "transcript_path": str(t)}
 
         # stale check, with a fetch plugged in from a throwaway module
         (tmp / "demofetch.py").write_text(
@@ -61,8 +54,14 @@ def main() -> int:
         (tmp / "state" / "baseline").mkdir(parents=True)
         (tmp / "state" / "baseline" / "demo").write_text("1\n")
         env2 = {**env, "STALE_CHECK_FETCH": "demofetch:fetch", "PYTHONPATH": str(tmp)}
-        print("5. new messages arrived:\n" + run("stop_new_messages_check.py", p, env2))
-        print("6. same turn again:            ", run("stop_new_messages_check.py", p, env2))
+        print("1. new messages arrived:\n" + run("stop_new_messages_check.py", p, env2))
+        print("2. same turn again:            ", run("stop_new_messages_check.py", p, env2))
+
+        (tmp / "state" / "baseline" / "demo").write_text("2\n")
+        t2 = transcript(tmp, "Updated reply.", "status? (2)")
+        p2 = {"session_id": "demo", "transcript_path": str(t2)}
+        print("3. nothing newer than baseline:", run("stop_new_messages_check.py", p2, env2))
+        print("4. garbage on stdin:           ", run("stop_new_messages_check.py", None, env2, raw="not json"))
     return 0
 
 

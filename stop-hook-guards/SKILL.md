@@ -67,8 +67,8 @@ zone-skipping for (c).
 ## Guard 1 (removed 2026-12-27): ids carry names
 
 Removed in the 2026-12-27 pruning pass. It policed wording rather than checking
-an external fact, and Amos's live sessions dropped it during the Dec 21–22
-stop-hook cut.
+an external fact; Amos's sessions turned it off on 2026-10-19 at Mike's request
+(not part of the Dec 21–22 cut).
 
 ## Guard 2: new messages arrived while you were drafting
 
@@ -294,7 +294,7 @@ fetch), filter the log to source reads before calling `decide`.
 
 ## Guard 6 (removed 2026-12-27): state a time only from a timestamp
 
-Removed in the 2026-12-27 pruning pass: "source every time" and "source every count" caused 701 of ~1,050 end-of-turn bounce-backs across Amos's sessions (Dec 13–22) with real catches unmeasured, so wording-only timestamp policing was dropped.
+Removed in the 2026-12-27 pruning pass. In Amos's sessions (Dec 13–22) the time check sent back 451 of about 1,050 blocked replies. In 297 of them the flagged time could be compared before and after: 135 kept it unchanged, and 162 dropped or reworded it. How many of those fixed a real error was not measured.
 
 ## Wiring (`.claude/settings.json`)
 

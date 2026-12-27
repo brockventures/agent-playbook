@@ -37,7 +37,7 @@ def run(script: str, payload, env: dict, raw: str = None) -> str:
                        input=raw if raw is not None else json.dumps(payload),
                        capture_output=True, text=True, env={**os.environ, **env}, timeout=30)
     assert r.returncode == 0, "a guard must always exit 0"
-    return r.stdout.strip() or "(no output: stop allowed)"
+    return r.stdout.strip()
 
 
 def main() -> int:
@@ -54,14 +54,27 @@ def main() -> int:
         (tmp / "state" / "baseline").mkdir(parents=True)
         (tmp / "state" / "baseline" / "demo").write_text("1\n")
         env2 = {**env, "STALE_CHECK_FETCH": "demofetch:fetch", "PYTHONPATH": str(tmp)}
-        print("1. new messages arrived:\n" + run("stop_new_messages_check.py", p, env2))
-        print("2. same turn again:            ", run("stop_new_messages_check.py", p, env2))
+
+        out1 = run("stop_new_messages_check.py", p, env2)
+        parsed1 = json.loads(out1)
+        assert parsed1.get("decision") == "block", f"expected block, got {out1!r}"
+        assert "use the staging key" in parsed1.get("reason", ""), f"missing message in {out1!r}"
+        print("1. new messages arrived:\n" + out1)
+
+        out2 = run("stop_new_messages_check.py", p, env2)
+        assert out2 == "", f"expected empty output on redraft, got {out2!r}"
+        print("2. same turn again:            ", out2 or "(no output: stop allowed)")
 
         (tmp / "state" / "baseline" / "demo").write_text("2\n")
         t2 = transcript(tmp, "Updated reply.", "status? (2)")
         p2 = {"session_id": "demo", "transcript_path": str(t2)}
-        print("3. nothing newer than baseline:", run("stop_new_messages_check.py", p2, env2))
-        print("4. garbage on stdin:           ", run("stop_new_messages_check.py", None, env2, raw="not json"))
+        out3 = run("stop_new_messages_check.py", p2, env2)
+        assert out3 == "", f"expected empty output when nothing newer, got {out3!r}"
+        print("3. nothing newer than baseline:", out3 or "(no output: stop allowed)")
+
+        out4 = run("stop_new_messages_check.py", None, env2, raw="not json")
+        assert out4 == "", f"expected fail-open empty output on garbage stdin, got {out4!r}"
+        print("4. garbage on stdin:           ", out4 or "(no output: stop allowed)")
     return 0
 
 
